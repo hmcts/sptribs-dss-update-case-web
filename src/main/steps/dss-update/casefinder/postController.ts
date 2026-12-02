@@ -6,7 +6,7 @@ import { AppRequest } from '../../../app/controller/AppRequest';
 import { AnyObject, PostController } from '../../../app/controller/PostController';
 import { Form } from '../../../app/form/Form';
 import { normaliseCaseReference } from '../../../app/form/validation';
-import { CASE_NOT_FOUND_URL, DATA_VERIFICATION, NOT_AUTHORISED } from '../../urls';
+import { CASE_NOT_FOUND_URL, CASE_SEARCH_URL, DATA_VERIFICATION, NOT_AUTHORISED } from '../../urls';
 
 @autobind
 export default class CaseFinderController extends PostController<AnyObject> {
@@ -19,7 +19,7 @@ export default class CaseFinderController extends PostController<AnyObject> {
     req.session.errors = form.getErrors(formData);
     delete req.session.caseReferenceForRetry;
 
-    let nextUrl = req.originalUrl;
+    let nextUrl = CASE_SEARCH_URL;
     req.session.verifiedCaseId = undefined;
     req.session.verifiedUserId = undefined;
     req.session.isDataVerified = false;

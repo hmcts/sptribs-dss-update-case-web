@@ -86,7 +86,7 @@ describe('case finder post controller', () => {
     expect(req.session.verifiedCaseId).toBeUndefined();
     expect(req.session.verifiedUserId).toBeUndefined();
     expect(req.session.isDataVerified).toBe(false);
-    expect(res.redirect).toHaveBeenCalledWith(req.originalUrl);
+    expect(res.redirect).toHaveBeenCalledWith(CASE_SEARCH_URL);
   });
 
   test.each([
@@ -124,6 +124,6 @@ describe('case finder post controller', () => {
     expect(req.session.errors).toEqual([{ propertyName: 'applicantCaseId', errorType: 'invalidCaseReference' }]);
     expect(req.session.caseReferenceForRetry).toBe(applicantCaseId);
     expect(req.session.save).toHaveBeenCalledTimes(1);
-    expect(res.redirect).toHaveBeenCalledWith(req.originalUrl);
+    expect(res.redirect).toHaveBeenCalledWith(CASE_SEARCH_URL);
   });
 });

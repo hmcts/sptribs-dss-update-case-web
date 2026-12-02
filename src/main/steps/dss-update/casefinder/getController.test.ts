@@ -38,7 +38,7 @@ describe('case finder get controller', () => {
     async ({ lng, reference, htmlValue, translations }) => {
       const req = mockRequest({
         body: { applicantCaseId: reference },
-        query: { lng },
+        session: { lang: lng },
       });
       req.originalUrl = `${CASE_SEARCH_URL}?lng=${lng}`;
       const postResponse = mockResponse();
@@ -48,8 +48,9 @@ describe('case finder get controller', () => {
       await postController.post(req, postResponse);
 
       expect(checkCaseAccess).not.toHaveBeenCalled();
-      expect(postResponse.redirect).toHaveBeenCalledWith(req.originalUrl);
-      await controller.get(req, res);
+      expect(postResponse.redirect).toHaveBeenCalledWith(CASE_SEARCH_URL);
+      const retryRequest = mockRequest({ session: req.session });
+      await controller.get(retryRequest, res);
 
       const [template, viewData] = jest.mocked(res.render).mock.calls[0];
       const html = await render(template, viewData);
@@ -58,10 +59,10 @@ describe('case finder get controller', () => {
       expect(referenceInput).toContain('applicantCaseId-error');
       const errorMessage = translations().errors.applicantCaseId.notNumeric.replace(/&/g, '&amp;');
       expect(html).toContain(`href="#applicantCaseId">${errorMessage}</a>`);
-      expect(req.session.caseReferenceForRetry).toBeUndefined();
-      expect(req.session.userCase).toBe(originalCase);
+      expect(retryRequest.session.caseReferenceForRetry).toBeUndefined();
+      expect(retryRequest.session.userCase).toBe(originalCase);
 
-      await controller.get(req, res);
+      await controller.get(retryRequest, res);
 
       const [freshTemplate, freshViewData] = jest.mocked(res.render).mock.calls[1];
       const freshHtml = await render(freshTemplate, freshViewData);
