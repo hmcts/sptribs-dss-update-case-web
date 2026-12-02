@@ -1,38 +1,48 @@
 import autobind from 'autobind-decorator';
+import { Response } from 'express';
 
 import { checkCaseAccess } from '../../../app/case/api';
 import { AppRequest } from '../../../app/controller/AppRequest';
-import { AnyObject } from '../../../app/controller/PostController';
-import { CASE_NOT_FOUND_URL, CASE_SEARCH_URL, DATA_VERIFICATION, NOT_AUTHORISED, PageLink } from '../../urls';
-import { VerificationPostController } from '../VerificationPostController';
+import { AnyObject, PostController } from '../../../app/controller/PostController';
+import { Form } from '../../../app/form/Form';
+import { normaliseCaseReference } from '../../../app/form/validation';
+import { DATA_VERIFICATION } from '../../urls';
 
 @autobind
-export default class CaseFinderController extends VerificationPostController {
-  protected readonly defaultUrl: PageLink = CASE_SEARCH_URL;
+export default class CaseFinderController extends PostController<AnyObject> {
+  public async post(req: AppRequest<AnyObject>, res: Response): Promise<void> {
+    const fields = typeof this.fields === 'function' ? this.fields(req.session.userCase) : this.fields;
+    const form = new Form(fields);
 
-  protected resetVerification(req: AppRequest<AnyObject>): void {
-    super.resetVerification(req);
-    req.session.userCase = { id: '' } as typeof req.session.userCase;
-  }
+    const formData = form.getParsedBody(req.body);
+    const submittedReference = req.body.applicantCaseId;
+    req.session.errors = form.getErrors(formData);
+    delete req.session.caseReferenceForRetry;
 
-  protected async handleVerification(req: AppRequest<AnyObject>, formData: Record<string, unknown>): Promise<PageLink> {
-    const caseId = formData.applicantCaseId as string;
-    try {
-      const responseFromServerCall = await checkCaseAccess(req.session.user.accessToken, caseId);
-      if (responseFromServerCall.status === 200) {
-        req.session.userCase.id = caseId;
-        return DATA_VERIFICATION;
-      }
-    } catch (error: any) {
-      const status = error?.response?.status;
-      if (status === 403) {
-        return NOT_AUTHORISED;
-      }
-      if (status === 404) {
-        return CASE_NOT_FOUND_URL;
+    let nextUrl = req.originalUrl;
+    req.session.verifiedCaseId = undefined;
+    req.session.verifiedUserId = undefined;
+    req.session.isDataVerified = false;
+    const caseId = normaliseCaseReference(submittedReference);
+    if (req.session.errors.length === 0 && caseId !== undefined) {
+      try {
+        const response = await checkCaseAccess(req.session.user.accessToken, caseId);
+        if (response.status === 200) {
+          req.session.userCase = { id: caseId } as typeof req.session.userCase;
+          nextUrl = DATA_VERIFICATION;
+        }
+      } catch {
+        req.session.errors.push({ propertyName: 'applicantCaseId', errorType: 'invalidCaseReference' });
       }
     }
 
-    throw new Error('Appeal access lookup failed');
+    if (req.session.errors.length && typeof submittedReference === 'string') {
+      req.session.caseReferenceForRetry = submittedReference;
+    }
+
+    await new Promise<void>((resolve, reject) => {
+      req.session.save(err => (err ? reject(err) : resolve()));
+    });
+    res.redirect(nextUrl);
   }
 }

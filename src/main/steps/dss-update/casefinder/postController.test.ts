@@ -1,184 +1,112 @@
-import axios, { AxiosInstance } from 'axios';
-import config from 'config';
-import { set } from 'lodash';
+import { Response } from 'express';
 
 import { mockRequest } from '../../../../test/unit/utils/mockRequest';
 import { mockResponse } from '../../../../test/unit/utils/mockResponse';
-import { CASE_NOT_FOUND_URL, CASE_SEARCH_URL, DATA_VERIFICATION, NOT_AUTHORISED } from '../../urls';
+import { checkCaseAccess } from '../../../app/case/api';
+import { AppRequest } from '../../../app/controller/AppRequest';
+import { AnyObject } from '../../../app/controller/PostController';
+import { CASE_SEARCH_URL, DATA_VERIFICATION } from '../../urls';
 
 import { form } from './content';
 import CaseFinderController from './postController';
 
-jest.mock('axios');
-jest.mock('jwt-decode', () => ({
-  jwtDecode: () => ({
-    accessToken: 'token',
-    sub: 'test@test.com',
-    given_name: 'John',
-    family_name: 'Dorian',
-    uid: '123',
-    roles: ['citizen'],
-  }),
-}));
-let req, res;
+jest.mock('../../../app/case/api');
 
-set(config, 'services.idam.systemPassword', 'DUMMY_VALUE_REPLACE');
+describe('case finder post controller', () => {
+  const controller = new CaseFinderController(form.fields);
+  const mockCheckCaseAccess = jest.mocked(checkCaseAccess);
+  let req: AppRequest<AnyObject>;
+  let res: Response;
 
-beforeEach(() => {
-  req = mockRequest();
-  res = mockResponse();
-  mockedAxiosGet.mockReset();
-});
-
-const caseData = { status: 200 };
-
-const mockedAxios = axios as jest.Mocked<typeof axios>;
-const mockedAxiosGet = jest.fn();
-mockedAxios.post.mockImplementation(url => {
-  switch (url) {
-    case 'https://idam-web-public.aat.platform.hmcts.net/o/token':
-      return Promise.resolve({ data: { id_token: 'token', access_token: 'token' } });
-    case 'http://rpe-service-auth-provider-aat.service.core-compute-aat.internal/lease':
-      return Promise.resolve({ data: 'TOKEN' });
-    default:
-      process.exit(1);
-      return Promise.reject(new Error('not found'));
-  }
-});
-mockedAxios.create.mockReturnValue({
-  get: mockedAxiosGet,
-} as unknown as AxiosInstance);
-
-const controller = new CaseFinderController(form.fields);
-
-describe('case finder post controller test cases', () => {
-  test('Should navigate to data verification page if valid case reference entered', async () => {
-    req = mockRequest({
-      body: {
-        saveAndContinue: true,
-        applicantCaseId: '0675676483319900',
-      },
-      session: {
-        user: { accessToken: 'token' },
-        userCase: {
-          id: 'caseRefId',
-        },
-      },
-    });
-
-    mockedAxiosGet.mockImplementation(() => Promise.resolve(caseData));
-
-    await controller.post(req, res);
-    expect(mockedAxiosGet).toHaveBeenCalledWith('/cases/cica/0675676483319900/access');
-    expect(req.session.userCase).toStrictEqual({ id: '0675676483319900', applicantCaseId: '0675676483319900' });
-    expect(res.redirect).toHaveBeenCalledWith(DATA_VERIFICATION);
+  beforeEach(() => {
+    mockCheckCaseAccess.mockReset();
+    req = mockRequest();
+    req.originalUrl = `${CASE_SEARCH_URL}?lng=cy`;
+    req.session.caseReferenceForRetry = '0675-6764';
+    req.session.verifiedCaseId = req.session.userCase.id;
+    req.session.verifiedUserId = req.session.user.id;
+    req.session.isDataVerified = true;
+    res = mockResponse();
   });
 
-  test('Should navigate to data verification page if valid case reference entered and userCase not initialised', async () => {
-    req = mockRequest({
-      body: {
-        saveAndContinue: true,
-        applicantCaseId: '1675676483319900',
-      },
-      session: { user: { accessToken: 'token' } },
-    });
+  test.each(['0675676483319900', '0675-6764-8331-9900', '0675 6764 8331 9900', ' 0675 - 6764 - 8331 - 9900 '])(
+    'uses only the digits and continues to data verification for %p',
+    async applicantCaseId => {
+      req.body = { applicantCaseId };
+      mockCheckCaseAccess.mockResolvedValue({ status: 200 } as Awaited<ReturnType<typeof checkCaseAccess>>);
 
-    mockedAxiosGet.mockImplementation(() => Promise.resolve(caseData));
+      await controller.post(req, res);
+
+      expect(mockCheckCaseAccess).toHaveBeenCalledWith(req.session.user.accessToken, '0675676483319900');
+      expect(req.session.userCase).toStrictEqual({ id: '0675676483319900' });
+      expect(req.session.errors).toEqual([]);
+      expect(req.session.caseReferenceForRetry).toBeUndefined();
+      expect(req.session.verifiedCaseId).toBeUndefined();
+      expect(req.session.verifiedUserId).toBeUndefined();
+      expect(req.session.isDataVerified).toBe(false);
+      expect(res.redirect).toHaveBeenCalledWith(DATA_VERIFICATION);
+    }
+  );
+
+  test('continues to data verification when no case has been initialised', async () => {
+    req = mockRequest({ body: { applicantCaseId: '0675-6764-8331-9900' }, session: { userCase: undefined } });
+    mockCheckCaseAccess.mockResolvedValue({ status: 200 } as Awaited<ReturnType<typeof checkCaseAccess>>);
 
     await controller.post(req, res);
-    expect(req.session.userCase.id).toEqual('1675676483319900');
+
+    expect(req.session.userCase.id).toBe('0675676483319900');
     expect(res.redirect).toHaveBeenCalledWith(DATA_VERIFICATION);
-  });
-
-  test('Should save the cleared selection before sending an unexpected lookup failure to the error handler', async () => {
-    req = mockRequest({
-      body: {
-        saveAndContinue: true,
-        applicantCaseId: '1675676483319900',
-      },
-      session: {
-        user: { accessToken: 'token' },
-        userCase: {
-          id: '1234567890123456',
-        },
-      },
-    });
-    mockedAxiosGet.mockRejectedValue(new Error('lookup unavailable'));
-
-    await expect(controller.post(req, res)).rejects.toThrow('Appeal access lookup failed');
-    expect(req.session.errors).toEqual([]);
-    expect(req.session.save).toHaveBeenCalledTimes(1);
-    expect(req.session.userCase).toStrictEqual({ id: '', applicantCaseId: '1675676483319900' });
-    expect(res.redirect).not.toHaveBeenCalled();
   });
 
   test.each([
+    [undefined, 'required'],
     ['', 'required'],
+    ['   ', 'required'],
+    ['0675-6764-8331-990', 'invalidCaseReference'],
+    ['0675-6764-8331-99001', 'invalidCaseReference'],
+    ['1796-0388-7216-6356A', 'notNumeric'],
+    ['0675a - 6764 - 8331 - 9900', 'notNumeric'],
+    ['0675/6764-8331-9900', 'notNumeric'],
+    ['0675\t6764-8331-9900', 'notNumeric'],
     ['123*456', 'notNumeric'],
-    [['1234567890123456'], 'invalidCaseReference'],
-    ['123456789012345', 'invalidCaseReference'],
-    ['12345678901234567', 'invalidCaseReference'],
     ['[reference](https://example.com)', 'notNumeric'],
     ['<em>reference</em>', 'notNumeric'],
-  ])('Should retain an invalid reference %p without checking case access', async (applicantCaseId, errorType) => {
-    req = mockRequest({
-      body: { applicantCaseId },
-      session: {
-        userCase: { id: '1234567890123456' },
-        isDataVerified: true,
-        verifiedCaseId: '1234567890123456',
-        verifiedUserId: 'user-id',
-      },
-    });
+    [' - ', 'invalidCaseReference'],
+    [['0675676483319900'], 'invalidCaseReference'],
+  ])('returns a field error without checking case access for %p', async (applicantCaseId, errorType) => {
+    req.body = { applicantCaseId };
+    const previousCase = req.session.userCase;
 
-    await controller.post(req, res);
+    await expect(controller.post(req, res)).resolves.toBeUndefined();
 
-    expect(mockedAxiosGet).not.toHaveBeenCalled();
-    expect(req.session.errors).toStrictEqual([{ propertyName: 'applicantCaseId', errorType }]);
-    expect(req.session.userCase).toStrictEqual({ id: '', applicantCaseId });
-    expect(req.session.isDataVerified).toBe(false);
+    expect(mockCheckCaseAccess).not.toHaveBeenCalled();
+    expect(req.session.errors).toEqual([{ propertyName: 'applicantCaseId', errorType }]);
+    expect(req.session.caseReferenceForRetry).toBe(typeof applicantCaseId === 'string' ? applicantCaseId : undefined);
+    expect(req.session.userCase).toBe(previousCase);
     expect(req.session.verifiedCaseId).toBeUndefined();
     expect(req.session.verifiedUserId).toBeUndefined();
-    expect(res.redirect).toHaveBeenCalledWith(CASE_SEARCH_URL);
+    expect(req.session.isDataVerified).toBe(false);
+    expect(res.redirect).toHaveBeenCalledWith(req.originalUrl);
   });
 
-  test('Should navigate to not authorised page if user not allowed (403)', async () => {
-    req = mockRequest({
-      body: {
-        saveAndContinue: true,
-        applicantCaseId: '1675676483319900',
-      },
-      session: {
-        user: { accessToken: 'token' },
-        userCase: { id: '1234567890123456' },
-      },
-    });
-
-    const error = { response: { status: 403 } };
-    mockedAxiosGet.mockImplementation(() => Promise.reject(error));
+  test.each([
+    ['a 403', { response: { status: 403 } }],
+    ['a 404', { response: { status: 404 } }],
+    ['an unexpected error', new Error('lookup unavailable')],
+  ])('returns to the form with an inline error and the original reference after %s', async (_description, error) => {
+    const applicantCaseId = '0675 - 6764 - 8331 - 9900';
+    req.body = { applicantCaseId };
+    const previousCase = req.session.userCase;
+    mockCheckCaseAccess.mockRejectedValue(error);
 
     await controller.post(req, res);
-    expect(req.session.userCase).toStrictEqual({ id: '', applicantCaseId: '1675676483319900' });
-    expect(res.redirect).toHaveBeenCalledWith(NOT_AUTHORISED);
-  });
 
-  test('Should keep the entered reference and clear the selected case on a 404', async () => {
-    req = mockRequest({
-      body: {
-        saveAndContinue: true,
-        applicantCaseId: '1675676483319900',
-      },
-      session: {
-        user: { accessToken: 'token' },
-        userCase: { id: '1234567890123456' },
-      },
-    });
-
-    const error = { response: { status: 404 } };
-    mockedAxiosGet.mockImplementation(() => Promise.reject(error));
-
-    await controller.post(req, res);
-    expect(req.session.userCase).toStrictEqual({ id: '', applicantCaseId: '1675676483319900' });
-    expect(res.redirect).toHaveBeenCalledWith(CASE_NOT_FOUND_URL);
+    expect(mockCheckCaseAccess).toHaveBeenCalledWith(req.session.user.accessToken, '0675676483319900');
+    expect(req.session.userCase).toBe(previousCase);
+    expect(req.session.isDataVerified).toBe(false);
+    expect(req.session.errors).toEqual([{ propertyName: 'applicantCaseId', errorType: 'invalidCaseReference' }]);
+    expect(req.session.caseReferenceForRetry).toBe(applicantCaseId);
+    expect(req.session.save).toHaveBeenCalledTimes(1);
+    expect(res.redirect).toHaveBeenCalledWith(req.originalUrl);
   });
 });

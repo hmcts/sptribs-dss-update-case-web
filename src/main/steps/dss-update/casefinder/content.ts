@@ -1,6 +1,6 @@
 import { TranslationFn } from '../../../app/controller/GetController';
 import { FormContent } from '../../../app/form/Form';
-import { isFieldFilledIn, isNotNumeric } from '../../../app/form/validation';
+import { ValidationError, isFieldFilledIn, normaliseCaseReference } from '../../../app/form/validation';
 
 export const en = () => ({
   serviceName: 'Update an appeal to the First-tier Tribunal',
@@ -38,19 +38,23 @@ export const cy = () => ({
   },
 });
 
-export const form: FormContent = {
+export const form = {
   fields: {
     applicantCaseId: {
       type: 'text',
       classes: 'govuk-input--width-20',
       label: l => l.subtitle,
       hint: l => l.caseNumberHint,
+      // Only prefill this field from the one-time retry value, not from a previous case.
+      value: '',
       validator: value => {
         if (value !== undefined && typeof value !== 'string') {
           return 'invalidCaseReference';
         }
         return (
-          isFieldFilledIn(value) || isNotNumeric(value) || (value?.length !== 16 ? 'invalidCaseReference' : undefined)
+          isFieldFilledIn(value) ||
+          (value && /[^0-9 -]/.test(value) ? ValidationError.NOT_NUMERIC : undefined) ||
+          (normaliseCaseReference(value) === undefined ? 'invalidCaseReference' : undefined)
         );
       },
     },
@@ -58,7 +62,7 @@ export const form: FormContent = {
   submit: {
     text: l => l.onlyContinue,
   },
-};
+} satisfies FormContent;
 
 const languages = {
   en,

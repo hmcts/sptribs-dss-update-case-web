@@ -45,7 +45,7 @@ export class OidcMiddleware {
 
     app.use(
       errorHandler(async (req: AppRequest, res: Response, next: NextFunction) => {
-        if (req.session?.user?.roles.includes('citizen')) {
+        if (req.session?.user) {
           res.locals.isLoggedIn = true;
           return next();
         } else if (signInNotRequired(req.path)) {
