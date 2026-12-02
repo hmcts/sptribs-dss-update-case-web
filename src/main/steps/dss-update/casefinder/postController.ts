@@ -6,7 +6,7 @@ import { AppRequest } from '../../../app/controller/AppRequest';
 import { AnyObject, PostController } from '../../../app/controller/PostController';
 import { Form } from '../../../app/form/Form';
 import { normaliseCaseReference } from '../../../app/form/validation';
-import { DATA_VERIFICATION } from '../../urls';
+import { CASE_NOT_FOUND_URL, DATA_VERIFICATION, NOT_AUTHORISED } from '../../urls';
 
 @autobind
 export default class CaseFinderController extends PostController<AnyObject> {
@@ -24,15 +24,22 @@ export default class CaseFinderController extends PostController<AnyObject> {
     req.session.verifiedUserId = undefined;
     req.session.isDataVerified = false;
     const caseId = normaliseCaseReference(submittedReference);
-    if (req.session.errors.length === 0 && caseId !== undefined) {
+    if (req.session.errors.length === 0 && typeof submittedReference === 'string' && caseId !== undefined) {
       try {
         const response = await checkCaseAccess(req.session.user.accessToken, caseId);
         if (response.status === 200) {
           req.session.userCase = { id: caseId } as typeof req.session.userCase;
           nextUrl = DATA_VERIFICATION;
         }
-      } catch {
-        req.session.errors.push({ propertyName: 'applicantCaseId', errorType: 'invalidCaseReference' });
+      } catch (error) {
+        const status = error?.response?.status;
+        if (status === 403 || status === 404) {
+          req.session.userCase = { id: '', applicantCaseId: submittedReference } as typeof req.session.userCase;
+          req.session.caseReferenceForRetry = submittedReference;
+          nextUrl = status === 403 ? NOT_AUTHORISED : CASE_NOT_FOUND_URL;
+        } else {
+          req.session.errors.push({ propertyName: 'applicantCaseId', errorType: 'invalidCaseReference' });
+        }
       }
     }
 

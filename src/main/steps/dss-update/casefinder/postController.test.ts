@@ -5,7 +5,7 @@ import { mockResponse } from '../../../../test/unit/utils/mockResponse';
 import { checkCaseAccess } from '../../../app/case/api';
 import { AppRequest } from '../../../app/controller/AppRequest';
 import { AnyObject } from '../../../app/controller/PostController';
-import { CASE_SEARCH_URL, DATA_VERIFICATION } from '../../urls';
+import { CASE_NOT_FOUND_URL, CASE_SEARCH_URL, DATA_VERIFICATION, NOT_AUTHORISED } from '../../urls';
 
 import { form } from './content';
 import CaseFinderController from './postController';
@@ -90,14 +90,31 @@ describe('case finder post controller', () => {
   });
 
   test.each([
-    ['a 403', { response: { status: 403 } }],
-    ['a 404', { response: { status: 404 } }],
-    ['an unexpected error', new Error('lookup unavailable')],
-  ])('returns to the form with an inline error and the original reference after %s', async (_description, error) => {
+    [403, NOT_AUTHORISED],
+    [404, CASE_NOT_FOUND_URL],
+  ])('redirects a CCD %i to %s and retains the original reference', async (status, expectedUrl) => {
+    const applicantCaseId = '1796-0388-7216-6356';
+    req.body = { applicantCaseId };
+    mockCheckCaseAccess.mockRejectedValue({ response: { status } });
+
+    await controller.post(req, res);
+
+    expect(mockCheckCaseAccess).toHaveBeenCalledWith(req.session.user.accessToken, '1796038872166356');
+    expect(req.session.errors).toEqual([]);
+    expect(req.session.userCase).toStrictEqual({ id: '', applicantCaseId });
+    expect(req.session.caseReferenceForRetry).toBe(applicantCaseId);
+    expect(req.session.verifiedCaseId).toBeUndefined();
+    expect(req.session.verifiedUserId).toBeUndefined();
+    expect(req.session.isDataVerified).toBe(false);
+    expect(req.session.save).toHaveBeenCalledTimes(1);
+    expect(res.redirect).toHaveBeenCalledWith(expectedUrl);
+  });
+
+  test('returns to the form with the original reference after an unexpected lookup error', async () => {
     const applicantCaseId = '0675 - 6764 - 8331 - 9900';
     req.body = { applicantCaseId };
     const previousCase = req.session.userCase;
-    mockCheckCaseAccess.mockRejectedValue(error);
+    mockCheckCaseAccess.mockRejectedValue(new Error('lookup unavailable'));
 
     await controller.post(req, res);
 
