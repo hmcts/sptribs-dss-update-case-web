@@ -4,32 +4,36 @@ import { ValidationError, isFieldFilledIn, normaliseCaseReference } from '../../
 
 export const en = () => ({
   serviceName: 'Update an appeal to the First-tier Tribunal',
-  title: 'Enter your HMCTS reference number',
-  line2:
-    "You can find this on any correspondence that you've received from HMCTS. HMCTS reference numbers are 16 digits long.",
+  title: 'Existing appeal details',
+  line1: 'You can find this information in the email you received after submitting your tribunal forms.',
   subtitle: 'HMCTS reference number',
+  caseNumberHint:
+    'This number will be 16 digits long. It should not include spaces or any of these characters: - * (  )  &  !  /  ;',
   errorSummaryMessage: 'There is a problem',
   errors: {
     applicantCaseId: {
-      required: 'Enter your HMCTS reference number',
-      invalid: 'HMCTS reference number must be 16 digits long',
-      caseNotFound: 'Please enter a valid reference number',
+      required: 'Please enter a reference number',
+      notNumeric:
+        'Please enter a valid reference number. The reference number should not include spaces or any characters - * ( ) & ! /  ;',
+      invalidCaseReference: 'Please enter a valid reference number',
     },
   },
 });
 
 export const cy = () => ({
   serviceName: 'Diweddaru apêl i’r Tribiwnlys Haen Gyntaf',
-  title: 'Nodwch eich cyfeirnod GLlTEF',
-  line2:
-    "Gallwch ddod o hyd i hyn ar unrhyw ohebiaeth rydych chi wedi'i derbyn gan GLlTEF. Mae cyfeirnodau GLlTEF yn 16 rhif o hyd.",
+  title: 'Manylion apêl presennol',
+  line1: "Gallwch ddod o hyd i'r wybodaeth hon yn yr e-bost a gawsoch ar ôl cyflwyno eich ffurflenni tribiwnlys.",
   subtitle: 'Cyfeirnod GLlTEF',
+  caseNumberHint:
+    "Bydd y rhif hwn yn cynnwys 16 digid. Ni ddylai gynnwys bylchau neu unrhyw un o'r nodau canlynol: - * (  )  &  !  /  ;",
   errorSummaryMessage: 'Mae yna broblem',
   errors: {
     applicantCaseId: {
-      required: 'Nodwch eich cyfeirnod GLlTEF',
-      invalid: 'Rhaid i gyfeirnod GLlTEF fod yn 16 digid o hyd',
-      caseNotFound: 'Rhowch gyfeirnod dilys',
+      required: 'Rhowch gyfeirnod',
+      notNumeric:
+        'Rhowch gyfeirnod dilys. Ni ddylai’r cyfeirnod gynnwys bylchau neu unrhyw un o’r nodau canlynol - * ( ) & ! /  ;',
+      invalidCaseReference: 'Rhowch gyfeirnod dilys',
     },
   },
 });
@@ -40,8 +44,19 @@ export const form = {
       type: 'text',
       classes: 'govuk-input--width-20',
       label: l => l.subtitle,
-      validator: value =>
-        isFieldFilledIn(value) || (normaliseCaseReference(value) === undefined ? ValidationError.INVALID : undefined),
+      hint: l => l.caseNumberHint,
+      // Only prefill this field from the one-time retry value, not from a previous case.
+      value: '',
+      validator: value => {
+        if (value !== undefined && typeof value !== 'string') {
+          return 'invalidCaseReference';
+        }
+        return (
+          isFieldFilledIn(value) ||
+          (value && /[^0-9 -]/.test(value) ? ValidationError.NOT_NUMERIC : undefined) ||
+          (normaliseCaseReference(value) === undefined ? 'invalidCaseReference' : undefined)
+        );
+      },
     },
   },
   submit: {
