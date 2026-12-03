@@ -20,7 +20,7 @@ describe('case finder post controller', () => {
 
   beforeEach(() => {
     mockCheckCaseAccess.mockReset();
-    req = mockRequest();
+    req = mockRequest({ userCase: { id: '1234567890123456', subjectFullName: 'Previous appeal subject' } });
     req.originalUrl = `${CASE_SEARCH_URL}?lng=cy`;
     req.session.caseReferenceForRetry = '0675-6764';
     req.session.verifiedCaseId = req.session.userCase.id;
@@ -73,16 +73,15 @@ describe('case finder post controller', () => {
     ['<em>reference</em>', 'notNumeric'],
     [' - ', 'invalidCaseReference'],
     [['0675676483319900'], 'invalidCaseReference'],
-  ])('returns a field error without checking case access for %p', async (applicantCaseId, errorType) => {
+  ])('clears the selected appeal and returns a field error for %p', async (applicantCaseId, errorType) => {
     req.body = { applicantCaseId };
-    const previousCase = req.session.userCase;
 
     await expect(controller.post(req, res)).resolves.toBeUndefined();
 
     expect(mockCheckCaseAccess).not.toHaveBeenCalled();
     expect(req.session.errors).toEqual([{ propertyName: 'applicantCaseId', errorType }]);
     expect(req.session.caseReferenceForRetry).toBe(typeof applicantCaseId === 'string' ? applicantCaseId : undefined);
-    expect(req.session.userCase).toBe(previousCase);
+    expect(req.session.userCase).toStrictEqual({ id: '' });
     expect(req.session.verifiedCaseId).toBeUndefined();
     expect(req.session.verifiedUserId).toBeUndefined();
     expect(req.session.isDataVerified).toBe(false);
@@ -113,13 +112,12 @@ describe('case finder post controller', () => {
   test('returns to the form with the original reference after an unexpected lookup error', async () => {
     const applicantCaseId = '0675 - 6764 - 8331 - 9900';
     req.body = { applicantCaseId };
-    const previousCase = req.session.userCase;
     mockCheckCaseAccess.mockRejectedValue(new Error('lookup unavailable'));
 
     await controller.post(req, res);
 
     expect(mockCheckCaseAccess).toHaveBeenCalledWith(req.session.user.accessToken, '0675676483319900');
-    expect(req.session.userCase).toBe(previousCase);
+    expect(req.session.userCase).toStrictEqual({ id: '' });
     expect(req.session.isDataVerified).toBe(false);
     expect(req.session.errors).toEqual([{ propertyName: 'applicantCaseId', errorType: 'invalidCaseReference' }]);
     expect(req.session.caseReferenceForRetry).toBe(applicantCaseId);

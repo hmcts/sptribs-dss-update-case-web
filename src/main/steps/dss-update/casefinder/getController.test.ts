@@ -39,11 +39,11 @@ describe('case finder get controller', () => {
       const req = mockRequest({
         body: { applicantCaseId: reference },
         session: { lang: lng },
+        userCase: { id: '1234567890123456' },
       });
       req.originalUrl = `${CASE_SEARCH_URL}?lng=${lng}`;
       const postResponse = mockResponse();
       const res = mockResponse();
-      const originalCase = req.session.userCase;
 
       await postController.post(req, postResponse);
 
@@ -60,7 +60,7 @@ describe('case finder get controller', () => {
       const errorMessage = translations().errors.applicantCaseId.notNumeric.replace(/&/g, '&amp;');
       expect(html).toContain(`href="#applicantCaseId">${errorMessage}</a>`);
       expect(retryRequest.session.caseReferenceForRetry).toBeUndefined();
-      expect(retryRequest.session.userCase).toBe(originalCase);
+      expect(retryRequest.session.userCase).toStrictEqual({ id: '' });
 
       await controller.get(retryRequest, res);
 

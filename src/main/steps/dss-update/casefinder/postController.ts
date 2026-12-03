@@ -23,6 +23,8 @@ export default class CaseFinderController extends PostController<AnyObject> {
     req.session.verifiedCaseId = undefined;
     req.session.verifiedUserId = undefined;
     req.session.isDataVerified = false;
+    req.session.userCase = { id: '' } as typeof req.session.userCase;
+
     const caseId = normaliseCaseReference(submittedReference);
     if (req.session.errors.length === 0 && typeof submittedReference === 'string' && caseId !== undefined) {
       try {
