@@ -10,6 +10,7 @@ jest.mock('config', () => ({ get: jest.fn(() => 3001) }));
 jest.mock('../../app/auth/oidc');
 
 const host = 'frontend.example.test';
+const idToken = 'test-id-token';
 const user: UserDetails = {
   accessToken: 'test-token',
   id: '123',
@@ -35,8 +36,9 @@ const setUp = (developmentMode = false) => {
   };
 };
 
-const mockSession = (sessionUser?: UserDetails) => ({
+const mockSession = (sessionUser?: UserDetails, sessionIdToken?: string) => ({
   user: sessionUser,
+  idToken: sessionIdToken,
   destroy: jest.fn((callback: (error?: Error) => void) => callback()),
   save: jest.fn((callback: () => void) => callback()),
 });
@@ -80,16 +82,19 @@ describe('OidcMiddleware', () => {
   });
 
   describe('sign-out route', () => {
-    it('destroys the session and redirects to the IDAM end-session URL', () => {
+    it.each([
+      { sessionType: 'with a stored ID token', sessionIdToken: idToken },
+      { sessionType: 'without a stored ID token', sessionIdToken: undefined },
+    ])('destroys the session and redirects to IDAM $sessionType', ({ sessionIdToken }) => {
       const endSessionUrl = 'https://idam.example.test/logout';
       jest.mocked(getEndSessionUrl).mockReturnValueOnce(endSessionUrl);
       const { route } = setUp();
-      const req = mockRequest();
+      const req = mockRequest({ session: mockSession(user, sessionIdToken) });
       const res = mockResponse();
 
       route(SIGN_OUT_URL)(req, res, jest.fn());
 
-      expect(getEndSessionUrl).toHaveBeenCalledWith(`https://${host}`);
+      expect(getEndSessionUrl).toHaveBeenCalledWith(`https://${host}`, sessionIdToken);
       expect(req.session.destroy).toHaveBeenCalledTimes(1);
       expect(res.redirect).toHaveBeenCalledWith(endSessionUrl);
     });
@@ -107,8 +112,8 @@ describe('OidcMiddleware', () => {
   });
 
   describe('callback route', () => {
-    it('saves the authenticated user and redirects to case search', async () => {
-      jest.mocked(getUserDetails).mockResolvedValueOnce(user);
+    it('saves the authenticated user and original ID token and redirects to case search', async () => {
+      jest.mocked(getUserDetails).mockResolvedValueOnce({ user, idToken });
       const { route } = setUp();
       const req = mockRequest({ query: { code: 'auth-code' } });
       const res = mockResponse();
@@ -117,6 +122,7 @@ describe('OidcMiddleware', () => {
 
       expect(getUserDetails).toHaveBeenCalledWith(`https://${host}`, 'auth-code', CALLBACK_URL);
       expect(req.session.user).toBe(user);
+      expect(req.session.idToken).toBe(idToken);
       expect(req.session.userCase).toEqual({});
       expect(req.session.save).toHaveBeenCalledTimes(1);
       expect(res.redirect).toHaveBeenCalledWith(CASE_SEARCH_URL);
