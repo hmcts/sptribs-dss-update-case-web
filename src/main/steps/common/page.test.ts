@@ -46,13 +46,13 @@ describe('GOV.UK page templates', () => {
   describe.each([
     {
       language: 'English',
-      title: 'Enter your HMCTS reference number',
+      title: 'Existing appeal details',
       serviceName: 'Update an appeal to the First-tier Tribunal',
       errorPrefix: 'Error:',
     },
     {
       language: 'Welsh',
-      title: 'Nodwch eich cyfeirnod GLlTEF',
+      title: 'Manylion apêl presennol',
       serviceName: 'Diweddaru apêl i’r Tribiwnlys Haen Gyntaf',
       errorPrefix: 'Gwall:',
     },

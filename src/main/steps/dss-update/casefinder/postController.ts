@@ -6,7 +6,7 @@ import { AppRequest } from '../../../app/controller/AppRequest';
 import { AnyObject, PostController } from '../../../app/controller/PostController';
 import { Form } from '../../../app/form/Form';
 import { normaliseCaseReference } from '../../../app/form/validation';
-import { DATA_VERIFICATION } from '../../urls';
+import { CASE_NOT_FOUND_URL, CASE_SEARCH_URL, DATA_VERIFICATION, NOT_AUTHORISED } from '../../urls';
 
 @autobind
 export default class CaseFinderController extends PostController<AnyObject> {
@@ -19,20 +19,29 @@ export default class CaseFinderController extends PostController<AnyObject> {
     req.session.errors = form.getErrors(formData);
     delete req.session.caseReferenceForRetry;
 
-    let nextUrl = req.originalUrl;
+    let nextUrl = CASE_SEARCH_URL;
     req.session.verifiedCaseId = undefined;
     req.session.verifiedUserId = undefined;
     req.session.isDataVerified = false;
+    req.session.userCase = { id: '' } as typeof req.session.userCase;
+
     const caseId = normaliseCaseReference(submittedReference);
-    if (req.session.errors.length === 0 && caseId !== undefined) {
+    if (req.session.errors.length === 0 && typeof submittedReference === 'string' && caseId !== undefined) {
       try {
-        const responseFromServerCall = await checkCaseAccess(req.session.user.accessToken, caseId);
-        if (responseFromServerCall.status === 200) {
+        const response = await checkCaseAccess(req.session.user.accessToken, caseId);
+        if (response.status === 200) {
           req.session.userCase = { id: caseId } as typeof req.session.userCase;
           nextUrl = DATA_VERIFICATION;
         }
       } catch (error) {
-        req.session.errors.push({ propertyName: 'applicantCaseId', errorType: 'caseNotFound' });
+        const status = error?.response?.status;
+        if (status === 403 || status === 404) {
+          req.session.userCase = { id: '', applicantCaseId: submittedReference } as typeof req.session.userCase;
+          req.session.caseReferenceForRetry = submittedReference;
+          nextUrl = status === 403 ? NOT_AUTHORISED : CASE_NOT_FOUND_URL;
+        } else {
+          req.session.errors.push({ propertyName: 'applicantCaseId', errorType: 'invalidCaseReference' });
+        }
       }
     }
 
@@ -40,11 +49,9 @@ export default class CaseFinderController extends PostController<AnyObject> {
       req.session.caseReferenceForRetry = submittedReference;
     }
 
-    req.session.save(err => {
-      if (err) {
-        throw err;
-      }
-      res.redirect(nextUrl);
+    await new Promise<void>((resolve, reject) => {
+      req.session.save(err => (err ? reject(err) : resolve()));
     });
+    res.redirect(nextUrl);
   }
 }
