@@ -50,20 +50,43 @@ describe('getUserDetails', () => {
   test('should exchange a code for a token and decode a JWT to get the user details', async () => {
     mockedAxios.post.mockResolvedValue({
       data: {
-        access_token: 'token',
+        access_token: 'access-token',
         id_token: 'token',
       },
     });
 
     const result = await getUserDetails('http://localhost', '123', CALLBACK_URL);
     expect(result).toStrictEqual({
-      accessToken: 'token',
-      email: 'test@test.com',
-      givenName: 'John',
-      familyName: 'Dorian',
-      id: '123',
-      roles: ['citizen'],
+      idToken: 'token',
+      user: {
+        accessToken: 'access-token',
+        email: 'test@test.com',
+        givenName: 'John',
+        familyName: 'Dorian',
+        id: '123',
+        roles: ['citizen'],
+      },
     });
+  });
+});
+
+describe('getEndSessionUrl', () => {
+  const endSessionUrl = 'https://idam-web-public.aat.platform.hmcts.net/o/endSession';
+
+  test('should send the original ID token and the bare service origin', () => {
+    mockedConfig.get.mockReturnValueOnce(endSessionUrl);
+
+    const url = new URL(getEndSessionUrl('http://localhost:3100/page?lang=cy', 'test-id-token'));
+
+    expect(url.origin + url.pathname).toBe(endSessionUrl);
+    expect(url.searchParams.get('id_token_hint')).toBe('test-id-token');
+    expect(url.searchParams.get('post_logout_redirect_uri')).toBe('http://localhost:3100');
+  });
+
+  test('should end the IDAM session without requesting a redirect when no ID token is available', () => {
+    mockedConfig.get.mockReturnValueOnce(endSessionUrl);
+
+    expect(getEndSessionUrl('http://localhost:3100')).toBe(endSessionUrl);
   });
 });
 
@@ -87,15 +110,6 @@ describe('getSystemUser', () => {
     id: '123',
     roles: ['caseworker-sptribs-systemupdate', 'caseworker-st_cic-caseworker'],
   };
-
-  describe('getEndSessionUrl', () => {
-    test('should create a valid URL to redirect to the IDAM endSession endpoint', () => {
-      mockedConfig.get.mockReturnValueOnce('https://idam-web-public.aat.platform.hmcts.net/o/endSession');
-      expect(getEndSessionUrl('http://localhost')).toBe(
-        'https://idam-web-public.aat.platform.hmcts.net/o/endSession?post_logout_redirect_uri=http://localhost'
-      );
-    });
-  });
 
   test('Cache enabled', async () => {
     mockedConfig.get.mockReturnValueOnce('user');

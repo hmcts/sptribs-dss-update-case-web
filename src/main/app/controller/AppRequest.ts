@@ -18,6 +18,7 @@ export interface AppRequest<T = Partial<Case>> extends Request {
 export interface AppSession extends Session {
   submissionError: boolean;
   user: UserDetails;
+  idToken?: string;
   userCase: CaseWithId;
   caseReferenceForRetry?: string;
   userCaseList: CaseWithId[];

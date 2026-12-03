@@ -3,7 +3,7 @@ import { Application, NextFunction, Response } from 'express';
 
 import { getEndSessionUrl, getRedirectUrl, getUserDetails } from '../../app/auth/oidc';
 import { CaseWithId } from '../../app/case/case';
-import { AppRequest } from '../../app/controller/AppRequest';
+import { AppRequest, AppSession } from '../../app/controller/AppRequest';
 import { signInNotRequired } from '../../steps/url-utils';
 import { CALLBACK_URL, CASE_SEARCH_URL, SIGN_IN_URL, SIGN_OUT_URL } from '../../steps/urls';
 
@@ -19,7 +19,7 @@ export class OidcMiddleware {
 
     app.get(SIGN_OUT_URL, (req, res) => {
       const serviceUrl = `${protocol}${res.locals.host}${port}`;
-      const endSessionUrl = getEndSessionUrl(serviceUrl);
+      const endSessionUrl = getEndSessionUrl(serviceUrl, (req.session as AppSession).idToken);
 
       req.session.destroy(err => {
         if (err) {
@@ -34,7 +34,13 @@ export class OidcMiddleware {
       CALLBACK_URL,
       errorHandler(async (req, res) => {
         if (typeof req.query.code === 'string') {
-          req.session.user = await getUserDetails(`${protocol}${res.locals.host}${port}`, req.query.code, CALLBACK_URL);
+          const { user, idToken } = await getUserDetails(
+            `${protocol}${res.locals.host}${port}`,
+            req.query.code,
+            CALLBACK_URL
+          );
+          req.session.user = user;
+          req.session.idToken = idToken;
           req.session.userCase = {} as CaseWithId;
           req.session.save(() => res.redirect(CASE_SEARCH_URL));
         } else {
