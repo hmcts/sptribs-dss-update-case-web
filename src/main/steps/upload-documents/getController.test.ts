@@ -1,9 +1,12 @@
 import axios from 'axios';
+import express from 'express';
 
 import { mockRequest } from '../../../test/unit/mocks/mockRequest';
 import { mockResponse } from '../../../test/unit/mocks/mockResponse';
+import { Nunjucks } from '../../modules/nunjucks';
 import { UPLOAD_DOCUMENT } from '../urls';
 
+import { generateContent } from './content';
 import DocumentUpload from './getController';
 
 jest.mock('axios');
@@ -60,5 +63,36 @@ describe('Test URL endpoints', () => {
     expect(req.session.fileErrors).toHaveLength(1);
     expect(req.session.fileErrors[0].text).toEqual('Document upload or deletion has failed. Please try again');
     expect(req.session.fileErrors[0].href).toEqual('#');
+  });
+});
+
+describe('upload documents template accessibility', () => {
+  const app = express();
+  new Nunjucks().enableFor(app);
+
+  const render = (template: string, viewData: object | undefined): Promise<string> =>
+    new Promise((resolve, reject) => {
+      app.render(template, viewData, (error, html) => (error ? reject(error) : resolve(html)));
+    });
+
+  test.each([
+    { lang: 'en', deleteText: 'Delete', fileName: 'Lorem ipsum.docx' },
+    { lang: 'cy', deleteText: 'Dileu', fileName: 'dogfen-cymraeg.docx' },
+  ])('includes file name in visually hidden delete link text for $lang', async ({ lang, deleteText, fileName }) => {
+    const controller = new DocumentUpload('upload-documents/template.njk', generateContent);
+    const req = mockRequest({
+      session: {
+        lang,
+        caseDocuments: [{ documentId: '1', fileName }],
+      },
+    });
+    const res = mockResponse();
+
+    await controller.get(req, res);
+
+    const [template, viewData] = jest.mocked(res.render).mock.calls[0];
+    const html = await render(template, viewData);
+
+    expect(html).toMatch(new RegExp(`${deleteText}\\s*<span class="govuk-visually-hidden">\\s*${fileName}\\s*</span>`));
   });
 });
