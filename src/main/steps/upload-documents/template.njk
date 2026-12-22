@@ -76,7 +76,11 @@
           {% endif %}
           </td>
           {% set documentId = document.documentId %}
-          <td class="documentRelevanceAndDeletionAlignment"><a href="{{postURL}}?removeId={{documentId}}" class="govuk-link--no-visited-state float-right">{{ delete }}</a></td>
+          <td class="documentRelevanceAndDeletionAlignment">
+            <a href="{{postURL}}?removeId={{documentId}}" class="govuk-link--no-visited-state float-right">
+              {{ delete }}<span class="govuk-visually-hidden"> {{ document.fileName }}</span>
+            </a>
+          </td>       
         </tr>
       </table>
     </li>
