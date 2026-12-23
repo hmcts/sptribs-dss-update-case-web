@@ -3,10 +3,9 @@ import { TranslationFn } from '../../../app/controller/GetController';
 import { FormContent } from '../../../app/form/Form';
 import { covertToDateObject } from '../../../app/form/parser';
 import {
-  isDateInputInvalid,
-  isDateInputNotFilled,
   isFieldFilledIn,
   isFieldLetters,
+  getDateInputErrorWithSubitems,
 } from '../../../app/form/validation';
 
 // eslint-disable-next-line @typescript-eslint/explicit-module-boundary-types
@@ -106,14 +105,7 @@ export const form: FormContent = {
         },
       ],
       parser: body => covertToDateObject('subjectDOB', body as Record<string, unknown>),
-      validator: value => {
-        if (isDateInputNotFilled(value as CaseDate)) {
-          return 'required';
-        }
-        if (isDateInputInvalid(value as CaseDate)) {
-          return 'invalid';
-        }
-      },
+      validator: value => getDateInputErrorWithSubitems(value as CaseDate)
     },
   },
   submit: {
