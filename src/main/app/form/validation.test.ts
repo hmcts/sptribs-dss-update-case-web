@@ -281,7 +281,7 @@ describe('getDateInputErrorWithSubitems()', () => {
     });
   });
 
-  test('returns required for missing year only', () => {
+  test('Should return required for missing year only', () => {
     expect(
       getDateInputErrorWithSubitems({
         day: '01',
@@ -294,7 +294,7 @@ describe('getDateInputErrorWithSubitems()', () => {
     });
   });
 
-  test('returns required for missing month and year', () => {
+  test('Should return required for missing month and year', () => {
     expect(
       getDateInputErrorWithSubitems({
         day: '01',
@@ -307,7 +307,7 @@ describe('getDateInputErrorWithSubitems()', () => {
     });
   });
 
-  test('returns invalid for non-numeric year', () => {
+  test('Should return invalid for non-numeric year', () => {
     expect(
       getDateInputErrorWithSubitems({
         day: '01',
@@ -320,7 +320,7 @@ describe('getDateInputErrorWithSubitems()', () => {
     });
   });
 
-  test('returns invalid for impossible day/month combination (31 Feb)', () => {
+  test('Should return invalid for impossible day/month combination (31 Feb)', () => {
     expect(
       getDateInputErrorWithSubitems({
         day: '31',
@@ -333,7 +333,7 @@ describe('getDateInputErrorWithSubitems()', () => {
     });
   });
 
-  test('returns invalid for non-leap year 29 Feb', () => {
+  test('Should return invalid for non-leap year 29 Feb', () => {
     expect(
       getDateInputErrorWithSubitems({
         day: '29',
@@ -346,7 +346,7 @@ describe('getDateInputErrorWithSubitems()', () => {
     });
   });
 
-  test('returns undefined for valid leap-year date', () => {
+  test('Should return undefined for valid leap-year date', () => {
     expect(
       getDateInputErrorWithSubitems({
         day: '29',
