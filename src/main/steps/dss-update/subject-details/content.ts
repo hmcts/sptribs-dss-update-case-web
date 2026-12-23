@@ -2,11 +2,7 @@ import { CaseDate } from '../../../app/case/case';
 import { TranslationFn } from '../../../app/controller/GetController';
 import { FormContent } from '../../../app/form/Form';
 import { covertToDateObject } from '../../../app/form/parser';
-import {
-  isFieldFilledIn,
-  isFieldLetters,
-  getDateInputErrorWithSubitems,
-} from '../../../app/form/validation';
+import { getDateInputErrorWithSubitems, isFieldFilledIn, isFieldLetters } from '../../../app/form/validation';
 
 // eslint-disable-next-line @typescript-eslint/explicit-module-boundary-types
 export const en = () => ({
@@ -105,7 +101,7 @@ export const form: FormContent = {
         },
       ],
       parser: body => covertToDateObject('subjectDOB', body as Record<string, unknown>),
-      validator: value => getDateInputErrorWithSubitems(value as CaseDate)
+      validator: value => getDateInputErrorWithSubitems(value as CaseDate),
     },
   },
   submit: {

@@ -136,7 +136,7 @@ export type LabelFormFormatter = {
 export type FieldValidationError = {
   errorType: string;
   subitemNames?: string[];
-}
+};
 
 type Label = LabelFormFormatter | string | LanguageLookup;
 

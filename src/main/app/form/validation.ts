@@ -165,9 +165,7 @@ export const containsInvalidCharacters: Validator = value => {
   }
 };
 
-export const getDateInputErrorWithSubitems = (
-  date: CaseDate | undefined
-): ValidationErrorWithSubitems | undefined => {
+export const getDateInputErrorWithSubitems = (date: CaseDate | undefined): ValidationErrorWithSubitems | undefined => {
   if (!date) {
     return { errorType: ValidationError.REQUIRED, subitemNames: DATE_SUBITEMS };
   }
@@ -203,9 +201,7 @@ export const getDateInputErrorWithSubitems = (
     }
   }
 
-  const invalidPartsArray = Object.keys(invalidParts).filter(
-    part => invalidParts[part]
-  ) as DateSubitemName[];
+  const invalidPartsArray = Object.keys(invalidParts).filter(part => invalidParts[part]) as DateSubitemName[];
 
   if (invalidPartsArray.length > 0) {
     return { errorType: ValidationError.INVALID, subitemNames: invalidPartsArray };
