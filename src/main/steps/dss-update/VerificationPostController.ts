@@ -60,4 +60,4 @@ export abstract class VerificationPostController extends PostController<AnyObjec
     req: AppRequest<AnyObject>,
     formData: Record<string, unknown>
   ): Promise<PageLink>;
-} 
+}
