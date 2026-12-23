@@ -47,7 +47,7 @@ export abstract class VerificationPostController extends PostController<AnyObjec
       }
     }
 
-    res.redirect(withEmptyFragment(nextUrl));
+    res.redirect(nextUrl);
   }
 
   protected resetVerification(req: AppRequest<AnyObject>): void {
@@ -61,5 +61,3 @@ export abstract class VerificationPostController extends PostController<AnyObjec
     formData: Record<string, unknown>
   ): Promise<PageLink>;
 }
-
-const withEmptyFragment = (url: string): string => (url.includes('#') ? url : `${url}#`);
