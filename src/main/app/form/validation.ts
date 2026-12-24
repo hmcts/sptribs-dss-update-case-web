@@ -183,7 +183,7 @@ export const getDateInputErrorWithSubitems = (date: CaseDate | undefined): Valid
 
   invalidParts.day = day === undefined || day < 1 || day > 31;
   invalidParts.month = month === undefined || month < 1 || month > 12;
-  invalidParts.year = year === undefined || year < 1000;
+  invalidParts.year = year === undefined || year < 1000 || year > 9999;
 
   if (!invalidParts.day && !invalidParts.month) {
     const monthLength = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];

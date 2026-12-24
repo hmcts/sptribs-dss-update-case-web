@@ -355,4 +355,27 @@ describe('getDateInputErrorWithSubitems()', () => {
       } as CaseDate)
     ).toBeUndefined();
   });
+
+  test('Should return invalid for 5 digit year', () => {
+    expect(
+      getDateInputErrorWithSubitems({
+        day: '28',
+        month: '02',
+        year: '10000',
+      } as CaseDate)
+    ).toStrictEqual({
+      errorType: 'invalid',
+      subitemNames: ['year'],
+    });
+  });
+
+  test('Should return undefined for 4 digit year', () => {
+    expect(
+      getDateInputErrorWithSubitems({
+        day: '28',
+        month: '02',
+        year: '9999',
+      } as CaseDate)
+    ).toBeUndefined();
+  });
 });
