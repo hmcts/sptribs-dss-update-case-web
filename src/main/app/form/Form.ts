@@ -52,11 +52,15 @@ export class Form {
   private getErrorsFromField(body: Partial<Case>, id: string, field: FormField): FormError[] {
     const validatorError = field.validator && field.validator(body[id], body);
 
-    const formError: FormError | undefined = validatorError
-      ? typeof validatorError === 'string'
-        ? { propertyName: id, errorType: validatorError }
-        : { propertyName: id, ...validatorError }
-      : undefined;
+    let formError: FormError | undefined;
+
+    if (validatorError) {
+      if (typeof validatorError === 'string') {
+        formError = { propertyName: id, errorType: validatorError };
+      } else {
+        formError = { propertyName: id, ...validatorError };
+      }
+    }
 
     const errors: FormError[] = formError ? [formError] : [];
 
