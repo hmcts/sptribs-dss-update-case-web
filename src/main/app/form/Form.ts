@@ -50,8 +50,19 @@ export class Form {
   }
 
   private getErrorsFromField(body: Partial<Case>, id: string, field: FormField): FormError[] {
-    const errorType = field.validator && field.validator(body[id], body);
-    const errors: FormError[] = errorType ? [{ errorType, propertyName: id }] : [];
+    const validatorError = field.validator && field.validator(body[id], body);
+
+    let formError: FormError | undefined;
+
+    if (validatorError) {
+      if (typeof validatorError === 'string') {
+        formError = { propertyName: id, errorType: validatorError };
+      } else {
+        formError = { propertyName: id, ...validatorError };
+      }
+    }
+
+    const errors: FormError[] = formError ? [formError] : [];
 
     // if there are checkboxes or options, check them for errors
     if (isFormOptions(field)) {
@@ -126,6 +137,11 @@ export type LabelFormFormatter = {
   isPageHeading?: boolean;
 };
 
+export type FieldValidationError = {
+  errorType: string;
+  subitemNames?: string[];
+};
+
 type Label = LabelFormFormatter | string | LanguageLookup;
 
 type Warning = Label;
@@ -133,7 +149,7 @@ type Warning = Label;
 export type ValidationCheck = (
   value: string | string[] | CaseDate | undefined,
   formData: Partial<Case>
-) => void | string;
+) => void | string | FieldValidationError;
 export type FormFields = Record<string, FormField>;
 export type FormFieldsFn = (userCase: Partial<Case>, language?: string) => FormFields;
 
@@ -239,6 +255,7 @@ export interface CsrfField {
 export type FormError = {
   propertyName: string;
   errorType: string;
+  subitemNames?: string[];
 };
 
 interface CaseWithFormData extends CaseWithId {

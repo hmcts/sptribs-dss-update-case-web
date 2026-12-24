@@ -171,4 +171,34 @@ describe('GOV.UK page templates', () => {
     expect(html).toContain('Choose a file');
     expect(html).toContain('govuk-form-group--error');
   });
+
+  describe('error summary link targets', () => {
+    const renderPage = (sessionErrors: Record<string, unknown>[]) =>
+      env.render('common/page.njk', {
+        ...commonContent,
+        title: 'Subject of this appeal',
+        serviceName: 'Update an appeal to the First-tier Tribunal',
+        errorPrefix: 'Error:',
+        govUk: 'GOV.UK',
+        fileErrors: [],
+        sessionErrors,
+        errors: { subjectDOB: { required: 'Please enter a full date of birth. For example, 31 3 1980' } },
+      });
+
+    test.each([
+      {
+        name: 'adds suffix when subitemNames exists',
+        sessionErrors: [{ propertyName: 'subjectDOB', errorType: 'required', subitemNames: ['year'] }],
+        expectedHref: 'href="#subjectDOB-year"',
+      },
+      {
+        name: 'falls back to field id when subitemNames missing',
+        sessionErrors: [{ propertyName: 'subjectDOB', errorType: 'required' }],
+        expectedHref: 'href="#subjectDOB"',
+      },
+    ])('$name', ({ sessionErrors, expectedHref }) => {
+      const html = renderPage(sessionErrors);
+      expect(html).toContain(expectedHref);
+    });
+  });
 });

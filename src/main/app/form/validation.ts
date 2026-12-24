@@ -9,6 +9,13 @@ dayjs.extend(customParseFormat);
 export type Validator = (value: string | string[] | CaseDate | Partial<Case> | File | undefined) => void | string;
 export type DateValidator = (value: CaseDate | undefined) => void | string;
 
+export type DateSubitemName = 'day' | 'month' | 'year';
+
+export type ValidationErrorWithSubitems = {
+  errorType: string;
+  subitemNames: DateSubitemName[];
+};
+
 export type AnyType = any;
 export const enum ValidationError {
   REQUIRED = 'required',
@@ -19,6 +26,22 @@ export const enum ValidationError {
   NOT_UPLOADED = 'NOT_UPLOADED',
   CONTAINS_MARKDOWN_LINK = 'containsMarkdownLink',
 }
+
+const DATE_SUBITEMS: DateSubitemName[] = ['day', 'month', 'year'];
+
+/** `parseInt` and `+` are both overly permissive in different ways. Check both. */
+const parseSmallInteger = (value: string): number | undefined => {
+  const unitaryPlus = +value;
+  const parsedInt = Number.parseInt(value, 10);
+  if (unitaryPlus !== parsedInt) {
+    return undefined;
+  }
+  return parsedInt;
+};
+
+const isLeapYear = (year: number): boolean => {
+  return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+};
 
 export const isFieldFilledIn: Validator = value => {
   if (!value || (value as string).trim?.().length === 0) {
@@ -140,4 +163,49 @@ export const containsInvalidCharacters: Validator = value => {
   if (value && (value as string).match(/[<>]/gu)) {
     return 'invalid';
   }
+};
+
+export const getDateInputErrorWithSubitems = (date: CaseDate | undefined): ValidationErrorWithSubitems | undefined => {
+  if (!date) {
+    return { errorType: ValidationError.REQUIRED, subitemNames: DATE_SUBITEMS };
+  }
+
+  const missingParts = DATE_SUBITEMS.filter(part => isEmpty(date[part]));
+  if (missingParts.length > 0) {
+    return { errorType: ValidationError.REQUIRED, subitemNames: missingParts };
+  }
+
+  const invalidParts = { day: false, month: false, year: false };
+
+  const day = parseSmallInteger(date.day);
+  const month = parseSmallInteger(date.month);
+  const year = parseSmallInteger(date.year);
+
+  invalidParts.day = day === undefined || day < 1 || day > 31;
+  invalidParts.month = month === undefined || month < 1 || month > 12;
+  invalidParts.year = year === undefined || year < 1000 || year > 9999;
+
+  if (!invalidParts.day && !invalidParts.month) {
+    const monthLength = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    if (day! > monthLength[month! - 1]) {
+      invalidParts.day = true;
+      invalidParts.month = true;
+    }
+  }
+
+  if (!invalidParts.day && !invalidParts.month && !invalidParts.year) {
+    if (day === 29 && month === 2 && !isLeapYear(year!)) {
+      invalidParts.day = true;
+      invalidParts.month = true;
+      invalidParts.year = true;
+    }
+  }
+
+  const invalidPartsArray = Object.keys(invalidParts).filter(part => invalidParts[part]) as DateSubitemName[];
+
+  if (invalidPartsArray.length > 0) {
+    return { errorType: ValidationError.INVALID, subitemNames: invalidPartsArray };
+  }
+
+  return undefined;
 };

@@ -45,7 +45,7 @@ export class Helmet {
       webchatDomain1,
       webchatDomain2,
       webchatScriptsDomain,
-      "'sha256-+6WnXIl4mbFTCARd8N3COQmT3bJJmo32N8q8ZSQAIcU='",
+      "'sha256-GUQ5ad8JK5KmEWmROf3LZd9ge94daqNvd8xy9YS1iDw='",
       "'sha256-XbrIe2Mu+2yK4boWprqdknTXJvaHzNkq5hBOh5NMUwE='",
       "'sha256-fp5pXYMr04xi3uGQWSSNcP/yvslgQKHo5fak98t2zbs='",
       "'sha256-iIZgFWxwwTfXESfktlUZ3OqwQ8kLwWS1sKcO4fGGKcM='",

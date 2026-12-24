@@ -4,6 +4,7 @@ import {
   areDateFieldsFilledIn,
   atLeastOneFieldIsChecked,
   containsInvalidCharacters,
+  getDateInputErrorWithSubitems,
   isAlphaNumeric,
   isDateInputInvalid,
   isDateInputNotFilled,
@@ -256,5 +257,125 @@ describe('containsInvalidCharacters()', () => {
   test('Should not allow string containing html tags', async () => {
     const isValid = containsInvalidCharacters('some text <a href="www.google.com">click here</a>');
     expect(isValid).toStrictEqual('invalid');
+  });
+});
+
+describe('getDateInputErrorWithSubitems()', () => {
+  test('Should return required for undefined date', async () => {
+    expect(getDateInputErrorWithSubitems(undefined)).toStrictEqual({
+      errorType: 'required',
+      subitemNames: ['day', 'month', 'year'],
+    });
+  });
+
+  test('Should return required for missing month only', async () => {
+    expect(
+      getDateInputErrorWithSubitems({
+        day: '01',
+        month: '',
+        year: '2000',
+      } as CaseDate)
+    ).toStrictEqual({
+      errorType: 'required',
+      subitemNames: ['month'],
+    });
+  });
+
+  test('Should return required for missing year only', () => {
+    expect(
+      getDateInputErrorWithSubitems({
+        day: '01',
+        month: '02',
+        year: '',
+      } as CaseDate)
+    ).toStrictEqual({
+      errorType: 'required',
+      subitemNames: ['year'],
+    });
+  });
+
+  test('Should return required for missing month and year', () => {
+    expect(
+      getDateInputErrorWithSubitems({
+        day: '01',
+        month: '',
+        year: '',
+      } as CaseDate)
+    ).toStrictEqual({
+      errorType: 'required',
+      subitemNames: ['month', 'year'],
+    });
+  });
+
+  test('Should return invalid for non-numeric year', () => {
+    expect(
+      getDateInputErrorWithSubitems({
+        day: '01',
+        month: '02',
+        year: 'abcd',
+      } as CaseDate)
+    ).toStrictEqual({
+      errorType: 'invalid',
+      subitemNames: ['year'],
+    });
+  });
+
+  test('Should return invalid for impossible day/month combination (31 Feb)', () => {
+    expect(
+      getDateInputErrorWithSubitems({
+        day: '31',
+        month: '02',
+        year: '2000',
+      } as CaseDate)
+    ).toStrictEqual({
+      errorType: 'invalid',
+      subitemNames: ['day', 'month'],
+    });
+  });
+
+  test('Should return invalid for non-leap year 29 Feb', () => {
+    expect(
+      getDateInputErrorWithSubitems({
+        day: '29',
+        month: '02',
+        year: '2023',
+      } as CaseDate)
+    ).toStrictEqual({
+      errorType: 'invalid',
+      subitemNames: ['day', 'month', 'year'],
+    });
+  });
+
+  test('Should return undefined for valid leap-year date', () => {
+    expect(
+      getDateInputErrorWithSubitems({
+        day: '29',
+        month: '02',
+        year: '2024',
+      } as CaseDate)
+    ).toBeUndefined();
+  });
+
+  test('Should return invalid for 5 digit year', () => {
+    expect(
+      getDateInputErrorWithSubitems({
+        day: '28',
+        month: '02',
+        year: '10000',
+      } as CaseDate)
+    ).toStrictEqual({
+      errorType: 'invalid',
+      subitemNames: ['year'],
+    });
+  });
+
+  test('Should return undefined for 4 digit year', () => {
+    expect(
+      getDateInputErrorWithSubitems({
+        day: '28',
+        month: '02',
+        year: '9999',
+      } as CaseDate)
+    ).toBeUndefined();
   });
 });

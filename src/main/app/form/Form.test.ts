@@ -83,6 +83,29 @@ describe('Form', () => {
     ]);
   });
 
+  test('Should preserve structured validator errors with subitemNames', () => {
+    const mockStructuredErrorForm: FormContent = {
+      fields: {
+        subjectDOB: {
+          type: 'text',
+          validator: () => ({ errorType: 'required', subitemNames: ['year'] }),
+        },
+      },
+      submit: { text: l => l.continue },
+    };
+
+    const structuredForm = new Form(mockStructuredErrorForm.fields as FormFields);
+    const errors = structuredForm.getErrors({ subjectDOB: '' } as unknown as Case);
+
+    expect(errors).toStrictEqual([
+      {
+        propertyName: 'subjectDOB',
+        errorType: 'required',
+        subitemNames: ['year'],
+      },
+    ]);
+  });
+
   describe('subfield validation and parser', () => {
     const mockSubFieldForm: FormContent = {
       fields: {
